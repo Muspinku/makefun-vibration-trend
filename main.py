@@ -32,6 +32,7 @@ import bisect
 import json
 import math
 import os
+import sys
 from statistics import median
 
 # Log-space (natural log) thresholds.
@@ -477,6 +478,14 @@ def classify(ts, ys):
 def solve_case(data):
     ts = [float(x) for x in data["timestamps"]]
     vs = [float(x) for x in data["values"]]
+    # Fail-fast on malformed input (the kit guarantees valid cases, so
+    # this never fires on real input — it guards against silent garbage).
+    if len(ts) != len(vs):
+        raise ValueError("timestamps and values must have equal length")
+    if any(v <= 0 for v in vs):
+        raise ValueError("values must be positive amplitudes")
+    if any(b <= a for a, b in zip(ts, ts[1:])):
+        raise ValueError("timestamps must be strictly increasing")
     ys = [math.log(v) if v > 0 else -30.0 for v in vs]
     label, onset = classify(ts, ys)
     return {"label": label, "onset_time": onset}
@@ -494,6 +503,9 @@ def main():
         with open(os.path.join(in_dir, name), "r", encoding="utf-8") as f:
             data = json.load(f)
         ans = solve_case(data)
+        # Parent verification log (stderr only — never touches /output).
+        print(f"{stem}: n={len(data['timestamps'])} label={ans['label']} "
+              f"onset={ans['onset_time']}", file=sys.stderr)
         with open(os.path.join(out_dir, stem + ".out"), "w", encoding="utf-8") as f:
             f.write(json.dumps(ans) + "\n")
 
